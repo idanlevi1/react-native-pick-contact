@@ -57,6 +57,15 @@ import ContactsUI
       picker.predicateForEnablingContact = NSPredicate(
         format: "phoneNumbers.@count > 0"
       )
+      // Guarantees these keys are fetched on the returned CNContact — without this,
+      // accessing emailAddresses/thumbnailImageData would throw "property not requested".
+      picker.displayedPropertyKeys = [
+        CNContactGivenNameKey,
+        CNContactFamilyNameKey,
+        CNContactPhoneNumbersKey,
+        CNContactEmailAddressesKey,
+        CNContactThumbnailImageDataKey,
+      ]
 
       guard let topVC = Self.topViewController() else {
         localReject("E_NO_VIEW_CONTROLLER", "Could not find root view controller", nil)
@@ -118,6 +127,35 @@ private class PickerDelegate: NSObject, CNContactPickerDelegate {
       .joined(separator: " ")
     let phone = contact.phoneNumbers.first?.value.stringValue ?? ""
 
-    onSelect(["name": name, "phone": phone])
+    var result: [String: String] = ["name": name, "phone": phone]
+
+    if contact.isKeyAvailable(CNContactGivenNameKey), !contact.givenName.isEmpty {
+      result["givenName"] = contact.givenName
+    }
+    if contact.isKeyAvailable(CNContactFamilyNameKey), !contact.familyName.isEmpty {
+      result["familyName"] = contact.familyName
+    }
+    if contact.isKeyAvailable(CNContactEmailAddressesKey),
+      let email = contact.emailAddresses.first?.value as String?, !email.isEmpty {
+      result["email"] = email
+    }
+    if contact.isKeyAvailable(CNContactThumbnailImageDataKey),
+      let imageData = contact.thumbnailImageData,
+      let thumbnailUri = Self.writeThumbnail(imageData) {
+      result["thumbnailUri"] = thumbnailUri
+    }
+
+    onSelect(result)
+  }
+
+  private static func writeThumbnail(_ data: Data) -> String? {
+    let fileName = "contact_thumb_\(UUID().uuidString).jpg"
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
+    do {
+      try data.write(to: url)
+      return url.absoluteString
+    } catch {
+      return nil
+    }
   }
 }

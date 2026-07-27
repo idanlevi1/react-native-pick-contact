@@ -129,10 +129,18 @@ Opens the native OS contact picker. Returns a `Promise` that resolves with:
 
 ```typescript
 type Contact = {
-  name: string;   // Full display name
-  phone: string;  // First phone number (formatted)
+  name: string;           // Full display name
+  phone: string;          // First phone number (formatted)
+  givenName?: string;     // First/given name, if available
+  familyName?: string;    // Last/family name, if available
+  email?: string;         // First email address, if available
+  thumbnailUri?: string;  // File URI to the contact's photo, if available
 };
 ```
+
+`givenName`, `familyName`, `email`, and `thumbnailUri` are best-effort — present only when the
+selected contact has that data and the OS made it available through the zero-permission path.
+They're additive: existing code reading only `name`/`phone` is unaffected.
 
 ### Error codes
 

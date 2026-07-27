@@ -162,6 +162,65 @@ class PickContactModule(reactContext: ReactApplicationContext) :
       result.putString("phone", "")
     }
 
+    // Given/family name via StructuredName sub-path (zero-permission approach)
+    try {
+      val dataUri = Uri.withAppendedPath(uri, ContactsContract.Contacts.Data.CONTENT_DIRECTORY)
+      resolver.query(
+        dataUri,
+        arrayOf(
+          ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME,
+          ContactsContract.CommonDataKinds.StructuredName.FAMILY_NAME
+        ),
+        "${ContactsContract.Data.MIMETYPE} = ?",
+        arrayOf(ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE),
+        null
+      )?.use { cursor ->
+        if (cursor.moveToFirst()) {
+          cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME))
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { result.putString("givenName", it) }
+          cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.StructuredName.FAMILY_NAME))
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { result.putString("familyName", it) }
+        }
+      }
+    } catch (_: SecurityException) {
+      // Temp URI doesn't cover Data sub-path on some devices — fields stay absent
+    }
+
+    // Email via Data sub-path (zero-permission approach)
+    try {
+      val dataUri = Uri.withAppendedPath(uri, ContactsContract.Contacts.Data.CONTENT_DIRECTORY)
+      resolver.query(
+        dataUri,
+        arrayOf(ContactsContract.CommonDataKinds.Email.ADDRESS),
+        "${ContactsContract.Data.MIMETYPE} = ?",
+        arrayOf(ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE),
+        null
+      )?.use { cursor ->
+        if (cursor.moveToFirst()) {
+          cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Email.ADDRESS))
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { result.putString("email", it) }
+        }
+      }
+    } catch (_: SecurityException) {
+      // Temp URI doesn't cover Data sub-path on some devices — field stays absent
+    }
+
+    // Thumbnail via PHOTO_URI column on the contact row itself (covered by temp permission)
+    resolver.query(
+      uri,
+      arrayOf(ContactsContract.Contacts.PHOTO_URI),
+      null, null, null
+    )?.use { cursor ->
+      if (cursor.moveToFirst()) {
+        cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.Contacts.PHOTO_URI))
+          ?.takeIf { it.isNotEmpty() }
+          ?.let { result.putString("thumbnailUri", it) }
+      }
+    }
+
     return result
   }
 

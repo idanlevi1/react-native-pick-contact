@@ -4,6 +4,10 @@ import { TurboModuleRegistry } from 'react-native';
 type Contact = {
   name: string;
   phone: string;
+  givenName?: string;
+  familyName?: string;
+  email?: string;
+  thumbnailUri?: string;
 };
 
 export interface Spec extends TurboModule {
