@@ -1,6 +1,6 @@
 {
   "name": "react-native-pick-contact",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "description": "Zero-permission contact picker for React Native. Uses native OS pickers — no READ_CONTACTS needed.",
   "main": "lib/commonjs/index",
   "module": "lib/module/index",
@@ -14,6 +14,7 @@
     "ios",
     "react-native-pick-contact.podspec",
     "!android/build",
+    "!android/src/test",
     "!ios/build",
     "!**/__tests__",
     "!**/__fixtures__",
@@ -21,6 +22,7 @@
   ],
   "scripts": {
     "typescript": "tsc --noEmit",
+    "test:android": "./gradlew :react-native-pick-contact:test",
     "lint": "eslint \"**/*.{js,ts,tsx}\"",
     "prepare": "bob build",
     "release": "release-it"

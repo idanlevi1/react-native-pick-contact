@@ -1,0 +1,15 @@
+// Standalone Gradle harness for running the library's unit tests without a host app:
+//   ./gradlew :react-native-pick-contact:test
+// Not published — `files` in package.json ships only src/lib/android/ios.
+pluginManagement { includeBuild("node_modules/@react-native/gradle-plugin") }
+plugins { id("com.facebook.react.settings") }
+
+// Also included at the build level so the versionless
+// `com.facebook.react:react-native-gradle-plugin` buildscript classpath entry
+// gets substituted by the local build.
+includeBuild("node_modules/@react-native/gradle-plugin")
+
+rootProject.name = 'react-native-pick-contact'
+
+include ':react-native-pick-contact'
+project(':react-native-pick-contact').projectDir = file('android')

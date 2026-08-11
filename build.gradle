@@ -1,0 +1,56 @@
+// Root project for the standalone test harness only. Consumer apps build
+// `android/` as a subproject of their own root project and supply these values
+// themselves, so nothing here ships in the npm package.
+buildscript {
+  ext {
+    minSdkVersion = 24
+    compileSdkVersion = 36
+    targetSdkVersion = 36
+    kotlinVersion = "2.1.20"
+    // The library declares `com.facebook.react:react-android` without a version;
+    // inside an app the React Native plugin pins it. Standalone we read the
+    // version straight from the installed React Native.
+    reactNativeVersion = new groovy.json.JsonSlurper()
+      .parse(file("node_modules/react-native/package.json")).version
+  }
+  repositories {
+    google()
+    mavenCentral()
+  }
+  dependencies {
+    classpath("com.android.tools.build:gradle:8.13.1")
+    classpath("com.facebook.react:react-native-gradle-plugin")
+    classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
+  }
+}
+
+allprojects {
+  repositories {
+    maven { url = uri("${rootDir}/node_modules/react-native/android") }
+    google()
+    mavenCentral()
+  }
+
+  configurations.all {
+    resolutionStrategy.eachDependency { details ->
+      if (details.requested.group == 'com.facebook.react' && !details.requested.version) {
+        details.useVersion rootProject.ext.reactNativeVersion
+      }
+    }
+  }
+}
+
+// Codegen for a library reads its paths from the private `privateReact` extension
+// on the root project, which normally gets populated by the consuming *app*
+// module. There is no app here, so its default of `<root>/../node_modules` points
+// outside the repo — point it at this repo's own node_modules instead.
+subprojects { project ->
+  project.plugins.withId('com.facebook.react') {
+    def privateReact = rootProject.extensions.findByName('privateReact')
+    if (privateReact != null) {
+      privateReact.root.set(rootProject.projectDir)
+      privateReact.reactNativeDir.set(rootProject.file("node_modules/react-native"))
+      privateReact.codegenDir.set(rootProject.file("node_modules/@react-native/codegen"))
+    }
+  }
+}

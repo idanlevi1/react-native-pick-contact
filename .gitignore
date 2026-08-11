@@ -3,6 +3,8 @@ lib/
 android/build/
 ios/build/
 .gradle/
+build/
+local.properties
 .vscode/
 *.tgz
 .DS_Store

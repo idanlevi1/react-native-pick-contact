@@ -60,7 +60,7 @@ Most React Native contact libraries require the `READ_CONTACTS` permission, whic
 ### How it works
 
 - **iOS**: Uses `CNContactPickerViewController` — an out-of-process system UI. Your app never touches the Contacts database directly.
-- **Android**: Uses `ActivityResultContracts.PickContact()` — the system contact picker grants a **temporary URI permission** scoped to the single selected contact.
+- **Android**: Launches `ACTION_PICK` on `ContactsContract.CommonDataKinds.Phone.CONTENT_URI`. The system picker returns a **single phone data row** with a temporary URI permission scoped to that row, which already carries the name, number and photo. On API 37+ Android upgrades the same intent to the new Contact Picker UI automatically.
 
 ---
 
@@ -88,7 +88,7 @@ No additional configuration needed. No `Info.plist` keys required.
 
 ### Android
 
-No additional configuration needed. The library declares `READ_CONTACTS` in its manifest as a fallback for Android 16+ devices where the zero-permission approach doesn't cover phone data (see [Android 16+ fallback](#android-16-samsung-fallback)). This permission is only requested at runtime when needed — most users will never see a prompt.
+No additional configuration needed. The library's manifest declares **no permissions**, so nothing is merged into your app manifest and installing it never adds a contacts permission to your Play Console data declaration.
 
 ---
 
@@ -138,9 +138,21 @@ type Contact = {
 };
 ```
 
-`givenName`, `familyName`, `email`, and `thumbnailUri` are best-effort — present only when the
-selected contact has that data and the OS made it available through the zero-permission path.
-They're additive: existing code reading only `name`/`phone` is unaffected.
+`name` and `phone` are always present. The rest are best-effort and platform-dependent:
+
+| Field | iOS | Android |
+|---|---|---|
+| `name` | ✅ | ✅ |
+| `phone` | ✅ | ✅ |
+| `thumbnailUri` | ✅ | ✅ |
+| `givenName` | ✅ | only if your app already holds `READ_CONTACTS` |
+| `familyName` | ✅ | only if your app already holds `READ_CONTACTS` |
+| `email` | ✅ | only if your app already holds `READ_CONTACTS` |
+
+On Android the picker hands back a single **phone data row**. Structured name and email live on
+other rows of the contact, which are unreachable without `READ_CONTACTS` — and this library never
+asks for it. If your app already holds the permission for its own reasons, those three fields are
+filled in; otherwise they are absent. No prompt is ever shown either way.
 
 ### Error codes
 
@@ -159,20 +171,23 @@ They're additive: existing code reading only `name`/`phone` is unaffected.
 ## Notes
 
 - On iOS, contacts without phone numbers are **grayed out** in the picker (cannot be selected).
-- On Android, the selected phone number comes from the contact's data via a temporary URI permission — no manifest permission needed.
-- The `phone` field returns the **first** phone number. If the contact has no phone numbers, it returns an empty string.
+- On Android, the picker lists phone entries, so a contact with no number cannot be selected either. A contact with several numbers shows one entry per number and the user picks the exact one.
+- The `phone` field returns the number the user picked (iOS returns the contact's first number).
 
-### Android 16+ (Samsung) fallback
+### Why a phone data row, and not a contact (Android)
 
-On some Android 16+ devices (notably Samsung), the system picker's temporary URI permission does not extend to the phone number data sub-path. When this happens, the library automatically:
+`ActivityResultContracts.PickContact()` picks against `Contacts.CONTENT_URI` and returns a
+contact-level URI. Reading a phone number from it means appending the `/data` sub-path — and on
+API 36 and below the picker's temporary grant does **not** cover sub-paths. The query comes back
+empty on most devices (Pixel/AOSP, Samsung, OnePlus, Oppo), which is why versions up to 0.0.5 fell
+back to a `READ_CONTACTS` runtime request on practically every launch
+([#2](https://github.com/idanlevi1/react-native-pick-contact/issues/2)).
 
-1. Detects the empty phone number from the primary (zero-permission) path
-2. Requests `READ_CONTACTS` permission at runtime (one-time OS prompt)
-3. If granted, retrieves the phone number using the contact ID
-
-The `READ_CONTACTS` permission is declared in the library's manifest for this fallback only. On devices where the primary path works (the vast majority), the permission is never requested and the user sees no dialog.
-
-If the user denies the permission, the contact is returned with the name but an empty phone string — no crash.
+Since **0.0.6** the library picks against `Phone.CONTENT_URI` instead. That returns a data-row URI
+(`content://com.android.contacts/data/<id>`) whose single row already holds the number, the display
+name and the photo URI. No sub-path, so the temporary grant is sufficient, no permission is
+requested and none is declared. On API 37+ the platform upgrades the same `ACTION_PICK` intent to
+the new Contact Picker UI, so no version branch is needed.
 
 ---
 
@@ -209,6 +224,18 @@ This occurs when `pickContact()` is called while no Activity is in the foregroun
 ## Contributing
 
 Found a bug? Have a feature idea? [Open an issue](https://github.com/idanlevi1/react-native-pick-contact/issues) or submit a PR — contributions are welcome!
+
+### Running the tests
+
+The repo carries a standalone Gradle harness, so the Android unit tests (Robolectric) run without a host app:
+
+```bash
+npm run test:android    # ./gradlew :react-native-pick-contact:test
+npm run typescript      # tsc --noEmit
+npm run lint
+```
+
+The harness files (`build.gradle`, `settings.gradle`, `gradlew`, `gradle/`) are development-only and are not published to npm.
 
 If this library saved you from dealing with `READ_CONTACTS` permissions, consider giving it a [star on GitHub](https://github.com/idanlevi1/react-native-pick-contact) — it helps other developers discover the zero-permission approach.
 
